@@ -79,9 +79,22 @@ function Bars({ data }: { data: ReturnType<typeof readChartData> }) {
       {data.series.map((series, s) =>
         series.values.map((value, index) => {
           const h = ((value ?? 0) / max) * (height - 8);
-          const barW = Math.max(4, (group - 10) / data.series.length);
-          const x = group * index + 6 + s * barW;
-          return <rect key={`${s}-${index}`} x={x} y={height - h} width={barW - 2} height={h} fill={CHART_COLORS[s % CHART_COLORS.length]} rx="2" />;
+          const barW = Math.max(8, (group - 16) / data.series.length);
+          const drawW = Math.max(6, barW - 4);
+          const x = group * index + 8 + s * barW;
+          const radius = Math.min(drawW / 2, Math.max(h, 0) / 2);
+          return (
+            <rect
+              key={`${s}-${index}`}
+              x={x}
+              y={height - h}
+              width={drawW}
+              height={h}
+              fill={CHART_COLORS[s % CHART_COLORS.length]}
+              rx={radius}
+              ry={radius}
+            />
+          );
         }),
       )}
     </svg>
@@ -99,7 +112,17 @@ function Line({ data }: { data: ReturnType<typeof readChartData> }) {
         const points = series.values
           .map((value, index) => `${index * step},${height - 8 - ((value ?? 0) / max) * (height - 16)}`)
           .join(' ');
-        return <polyline key={series.name} points={points} fill="none" stroke={CHART_COLORS[s % CHART_COLORS.length]} strokeWidth="2" />;
+        return (
+          <polyline
+            key={series.name}
+            points={points}
+            fill="none"
+            stroke={CHART_COLORS[s % CHART_COLORS.length]}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        );
       })}
     </svg>
   );

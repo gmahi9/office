@@ -29,7 +29,7 @@ import { sheetToDisplayRows, workbookFromCsv, workbookFromXlsx, workbookToXlsx }
 import { Dialog, ProgressButton } from '../../chrome/ui';
 import { Grid, type GridHandle } from './Grid';
 
-const SWATCHES = ['#1b3148', '#8d4520', '#2f7eb8', '#1f6b4a', '#8d2f2f', '#fffaf6', '#e7c3a8', '#d7ebf8'];
+const SWATCHES = ['#10243c', '#1d6fbf', '#0f766e', '#3146b5', '#d7ebf8', '#efe7fb', '#f7fbff', '#5b6b7c'];
 
 interface Clip {
   range: CellRange;
@@ -75,8 +75,8 @@ export function SheetRoom({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [filterCol, setFilterCol] = useState<{ col: number; x: number; y: number } | null>(null);
   const [colorTarget, setColorTarget] = useState<'fill' | 'font' | null>(null);
-  const [fillColor, setFillColor] = useState('#e7c3a8');
-  const [fontColor, setFontColor] = useState('#1b3148');
+  const [fillColor, setFillColor] = useState('#d7ebf8');
+  const [fontColor, setFontColor] = useState('#10243c');
   const [shredId, setShredId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [replacement, setReplacement] = useState('');
@@ -965,10 +965,10 @@ export function SheetRoom({
                 type: ruleType,
                 value: ruleValue,
                 value2: ruleValue2,
-                fill: ruleType === 'colorScale' ? undefined : '#f3e1d4',
-                color: ruleType === 'colorScale' ? undefined : '#8d4520',
-                minColor: '#d7ebf8',
-                maxColor: '#8d4520',
+                fill: ruleType === 'colorScale' ? undefined : '#d7ebf8',
+                color: ruleType === 'colorScale' ? undefined : '#10243c',
+                minColor: '#e8f4fc',
+                maxColor: '#0e4f86',
               });
               setDialog(null);
               bump();

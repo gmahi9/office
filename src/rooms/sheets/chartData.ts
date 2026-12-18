@@ -45,4 +45,11 @@ export function readChartData(session: WorkbookSession, sheetId: string, range: 
   return { categories, series, xs };
 }
 
-export const CHART_COLORS = ['#2f7eb8', '#8d4520', '#3d93c9', '#1b3148', '#c47a45', '#5e6b7c'];
+export const CHART_COLORS = [
+  'var(--chart-0)',
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+];
