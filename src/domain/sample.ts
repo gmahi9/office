@@ -28,7 +28,7 @@ export function createSampleWorkbook(x = 28, y = 64): WorkbookModel {
         fill: '#e4eef6',
         color: '#1b3148',
         align: c >= 3 ? 'right' : 'left',
-        border: { bottom: { style: 'thin', color: '#8d4520' } },
+        border: { bottom: { style: 'thin', color: '#1d6fbf' } },
       },
     };
   });
@@ -65,8 +65,8 @@ export function createSampleWorkbook(x = 28, y = 64): WorkbookModel {
     range: { r1: 4, c1: 5, r2: 9, c2: 5 },
     type: 'gt',
     value: '0',
-    fill: '#f3e1d4',
-    color: '#8d4520',
+    fill: '#d5f3f0',
+    color: '#0f5c62',
   });
   pipeline.conditional.push({
     id: 'filled-roles',

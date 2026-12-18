@@ -571,7 +571,7 @@ function cellStyle(
 function adaptiveColor(color: string | undefined, fill: string | undefined): string | undefined {
   if (!color) return undefined;
   const value = color.toLowerCase();
-  const ink = value === '#1b3148' || value === '#1c2430' || value === '#000000';
+  const ink = value === '#1b3148' || value === '#1c2430' || value === '#000000' || value === '#10243c' || value === '#0e4f86';
   const muted = value === '#3d4a5c' || value === '#5e6b7c';
   if ((ink || muted) && !isLight(fill)) return muted ? 'var(--muted)' : undefined;
   return color;

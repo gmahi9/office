@@ -11,7 +11,7 @@ export function ruleMatches(rule: ConditionalRule, value: PlainValue, scaleT?: n
   if (rule.type === 'colorScale') {
     if (typeof value !== 'number' || scaleT == null) return null;
     const min = rule.minColor || '#c5dff3';
-    const max = rule.maxColor || '#8d4520';
+    const max = rule.maxColor || '#0e4f86';
     return { fill: mixHex(min, max, scaleT) };
   }
   const hit = compare(rule, value);
