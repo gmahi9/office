@@ -1,12 +1,16 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { WorkbookModel } from '../domain/types';
 import type { DocModel } from '../rooms/docs/model';
+import type { NoteModel } from '../rooms/notes/model';
+import type { DeckModel } from '../rooms/slides/model';
 import type { LinkedRange } from './linkedRanges';
 import type { UsageStat } from './usage';
 
 interface OfficeSchema extends DBSchema {
   workbooks: { key: string; value: WorkbookModel };
   documents: { key: string; value: DocModel };
+  decks: { key: string; value: DeckModel };
+  notes: { key: string; value: NoteModel };
   links: { key: string; value: LinkedRange; indexes: { byWorkbook: string } };
   usage: { key: string; value: UsageStat };
   meta: { key: string; value: string };
@@ -18,7 +22,7 @@ let dbPromise: Promise<IDBPDatabase<OfficeSchema>> | null = null;
 
 export function officeDb(): Promise<IDBPDatabase<OfficeSchema>> {
   if (!dbPromise) {
-    dbPromise = openDB<OfficeSchema>(DB_NAME, 2, {
+    dbPromise = openDB<OfficeSchema>(DB_NAME, 3, {
       upgrade(db) {
         if (!db.objectStoreNames.contains('workbooks')) db.createObjectStore('workbooks', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('links')) {
@@ -28,6 +32,8 @@ export function officeDb(): Promise<IDBPDatabase<OfficeSchema>> {
         if (!db.objectStoreNames.contains('usage')) db.createObjectStore('usage', { keyPath: 'commandId' });
         if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
         if (!db.objectStoreNames.contains('documents')) db.createObjectStore('documents', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('decks')) db.createObjectStore('decks', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('notes')) db.createObjectStore('notes', { keyPath: 'id' });
       },
     });
   }

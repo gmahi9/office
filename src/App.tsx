@@ -2,14 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { SuiteSwitch, Toast, useReducedMotion, type ToastItem } from './chrome/ui';
 import { cloneData, createWorkbook, type WorkbookModel } from './domain/types';
 import { deleteLinkedRangesForWorkbook, listLinkedRanges, saveLinkedRange } from './data/linkedRanges';
+import { deleteDeck, loadDecks, saveDeck } from './data/decks';
 import { deleteDocument, loadDocuments, saveDocument } from './data/documents';
+import { deleteNote, loadNotes, saveNote } from './data/notes';
 import { readUsage, recordUse, resetUsage, type UsageStat } from './data/usage';
 import { deleteWorkbook, loadDesk, saveWorkbook } from './data/workbooks';
 import { WorkbookSession } from './engine/session';
 import { About } from './legal/About';
 import { DocRoom } from './rooms/docs/DocRoom';
 import { emptyDocument, previewText, type DocModel } from './rooms/docs/model';
+import { NoteRoom } from './rooms/notes/NoteRoom';
+import { emptyNote, previewNote, type NoteModel } from './rooms/notes/model';
 import { SheetRoom } from './rooms/sheets/SheetRoom';
+import { SlideRoom } from './rooms/slides/SlideRoom';
+import { emptyDeck, previewDeck, type DeckModel } from './rooms/slides/model';
 import type { RoomKind } from './rooms/types';
 import { Desk, type DeskCard } from './workspace/Desk';
 
@@ -19,8 +25,12 @@ export default function App() {
   const reduced = useReducedMotion();
   const sessions = useRef(new Map<string, WorkbookSession>());
   const dirtyDocs = useRef(new Set<string>());
+  const dirtyDecks = useRef(new Set<string>());
+  const dirtyNotes = useRef(new Set<string>());
   const [books, setBooks] = useState<WorkbookModel[] | null>(null);
   const [docs, setDocs] = useState<DocModel[]>([]);
+  const [decks, setDecks] = useState<DeckModel[]>([]);
+  const [notes, setNotes] = useState<NoteModel[]>([]);
   const [storageNote, setStorageNote] = useState('');
   const [focus, setFocus] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -47,11 +57,15 @@ export default function App() {
     loadDesk()
       .then(async (loaded) => {
         const documents = await loadDocuments();
+        const loadedDecks = await loadDecks();
+        const loadedNotes = await loadNotes();
         if (gone) return;
         for (const book of loaded) sessions.current.set(book.id, new WorkbookSession(book));
         setBooks(loaded);
         setDocs(documents);
-        setSelected(loaded[0]?.id ?? documents[0]?.id ?? null);
+        setDecks(loadedDecks);
+        setNotes(loadedNotes);
+        setSelected(loaded[0]?.id ?? documents[0]?.id ?? loadedDecks[0]?.id ?? loadedNotes[0]?.id ?? null);
       })
       .catch(() => {
         if (gone) return;
@@ -70,7 +84,9 @@ export default function App() {
     if (!focus) return;
     const session = sessions.current.get(focus);
     const doc = docs.find((item) => item.id === focus);
-    if (!session?.dirty && !(doc && dirtyDocs.current.has(doc.id))) return;
+    const deck = decks.find((item) => item.id === focus);
+    const noteDirty = notes.some((item) => dirtyNotes.current.has(item.id));
+    if (!session?.dirty && !(doc && dirtyDocs.current.has(doc.id)) && !(deck && dirtyDecks.current.has(deck.id)) && !noteDirty) return;
     const timer = window.setTimeout(() => {
       if (session?.dirty) {
         session.dirty = false;
@@ -84,9 +100,18 @@ export default function App() {
         dirtyDocs.current.delete(doc.id);
         void saveDocument(doc).catch(() => undefined);
       }
+      if (deck && dirtyDecks.current.has(deck.id)) {
+        dirtyDecks.current.delete(deck.id);
+        void saveDeck(deck).catch(() => undefined);
+      }
+      for (const item of notes) {
+        if (!dirtyNotes.current.has(item.id)) continue;
+        dirtyNotes.current.delete(item.id);
+        void saveNote(item).catch(() => undefined);
+      }
     }, 450);
     return () => window.clearTimeout(timer);
-  }, [rev, focus, docs]);
+  }, [rev, focus, docs, decks, notes]);
 
   function ensure(model: WorkbookModel): WorkbookSession {
     let session = sessions.current.get(model.id);
@@ -122,13 +147,29 @@ export default function App() {
     void recordUse(id).then(setUsage).catch(() => undefined);
   }
 
+  function fileCount() {
+    return (books?.length ?? 0) + docs.length + decks.length + notes.length;
+  }
+
+  function place(index: number): { x: number; y: number } {
+    return { x: 28 + (index % 3) * 340, y: 64 + Math.floor(index / 3) * 250 };
+  }
+
   function chooseKind(kind: RoomKind) {
     const pool = kind === 'doc'
       ? docs.map((doc) => ({ id: doc.id, updatedAt: doc.updatedAt }))
-      : (books ?? []).map((book) => ({ id: book.id, updatedAt: book.updatedAt }));
+      : kind === 'slide'
+        ? decks.map((deck) => ({ id: deck.id, updatedAt: deck.updatedAt }))
+        : kind === 'note'
+          ? notes.map((note) => ({ id: note.id, updatedAt: note.updatedAt }))
+          : (books ?? []).map((book) => ({ id: book.id, updatedAt: book.updatedAt }));
     const latest = [...pool].sort((a, b) => b.updatedAt - a.updatedAt)[0];
     if (!latest) {
-      notify(kind === 'doc' ? 'No document on the desk yet.' : 'No workbook on the desk yet.');
+      const empty = kind === 'doc' ? 'No document on the desk yet.'
+        : kind === 'slide' ? 'No deck on the desk yet.'
+          : kind === 'note' ? 'No note on the desk yet.'
+            : 'No workbook on the desk yet.';
+      notify(empty);
       return;
     }
     if (focus === latest.id) closeRoom();
@@ -136,8 +177,8 @@ export default function App() {
   }
 
   async function addWorkbook() {
-    const index = (books?.length ?? 0) + docs.length;
-    const model = createWorkbook('Untitled', 28 + (index % 3) * 340, 64 + Math.floor(index / 3) * 250);
+    const spot = place(fileCount());
+    const model = createWorkbook('Untitled', spot.x, spot.y);
     ensure(model);
     await saveWorkbook(model).catch(() => undefined);
     setBooks((current) => [...(current ?? []), model]);
@@ -145,20 +186,52 @@ export default function App() {
   }
 
   async function addDocument() {
-    const index = (books?.length ?? 0) + docs.length;
-    const model = emptyDocument('Untitled', 28 + (index % 3) * 340, 64 + Math.floor(index / 3) * 250);
+    const spot = place(fileCount());
+    const model = emptyDocument('Untitled', spot.x, spot.y);
     await saveDocument(model).catch(() => undefined);
     setDocs((current) => [model, ...current]);
     openRoom(model.id, new DOMRect(160, 120, 280, 180));
   }
 
+  async function addDeck() {
+    const spot = place(fileCount());
+    const model = emptyDeck('Untitled', spot.x, spot.y);
+    await saveDeck(model).catch(() => undefined);
+    setDecks((current) => [model, ...current]);
+    openRoom(model.id, new DOMRect(160, 120, 280, 180));
+  }
+
+  async function addNote() {
+    const spot = place(fileCount());
+    const model = emptyNote('Untitled', spot.x, spot.y);
+    await saveNote(model).catch(() => undefined);
+    setNotes((current) => [model, ...current]);
+    openRoom(model.id, new DOMRect(160, 120, 280, 180));
+  }
+
+  function markDeck(next: DeckModel) {
+    setDecks((current) => current.map((item) => item.id === next.id ? next : item));
+    dirtyDecks.current.add(next.id);
+    setRev((value) => value + 1);
+  }
+
+  function markNote(next: NoteModel) {
+    setNotes((current) => current.map((item) => item.id === next.id ? next : item));
+    dirtyNotes.current.add(next.id);
+    setRev((value) => value + 1);
+  }
+
   function removeFile(id: string) {
     const session = sessions.current.get(id);
     const doc = docs.find((item) => item.id === id);
-    if (!session && !doc) return;
-    const title = session?.model.title ?? doc?.title ?? 'File';
+    const deck = decks.find((item) => item.id === id);
+    const note = notes.find((item) => item.id === id);
+    if (!session && !doc && !deck && !note) return;
+    const title = session?.model.title ?? doc?.title ?? deck?.title ?? note?.title ?? 'File';
     const snapshotBook = session ? cloneData(session.model) : null;
     const snapshotDoc = doc ? cloneData(doc) : null;
+    const snapshotDeck = deck ? cloneData(deck) : null;
+    const snapshotNote = note ? cloneData(note) : null;
     setShredId(id);
     window.setTimeout(() => {
       if (session && snapshotBook) {
@@ -172,8 +245,20 @@ export default function App() {
         setDocs((current) => current.filter((item) => item.id !== id));
         void deleteDocument(id);
       }
+      if (snapshotDeck) {
+        setDecks((current) => current.filter((item) => item.id !== id));
+        void deleteDeck(id);
+      }
+      if (snapshotNote) {
+        setNotes((current) => current.filter((item) => item.id !== id));
+        void deleteNote(id);
+      }
       setShredId(null);
-      if (focus === id) setFocus(null);
+      if (focus === id) {
+        const remaining = notes.filter((item) => item.id !== id);
+        if (snapshotNote && remaining[0]) setFocus(remaining[0].id);
+        else setFocus(null);
+      }
       notify(`${title} left the desk.`, () => {
         if (snapshotBook) {
           sessions.current.set(snapshotBook.id, new WorkbookSession(snapshotBook));
@@ -184,6 +269,14 @@ export default function App() {
           void saveDocument(snapshotDoc);
           setDocs((current) => [snapshotDoc, ...current]);
         }
+        if (snapshotDeck) {
+          void saveDeck(snapshotDeck);
+          setDecks((current) => [snapshotDeck, ...current]);
+        }
+        if (snapshotNote) {
+          void saveNote(snapshotNote);
+          setNotes((current) => [snapshotNote, ...current]);
+        }
       });
     }, reduced ? 0 : 360);
   }
@@ -191,7 +284,9 @@ export default function App() {
   const focusedBook = books?.find((book) => book.id === focus);
   const focusedSession = focusedBook ? sessions.current.get(focusedBook.id) : undefined;
   const focusedDoc = docs.find((doc) => doc.id === focus);
-  const activeKind: RoomKind = focusedDoc ? 'doc' : 'sheet';
+  const focusedDeck = decks.find((deck) => deck.id === focus);
+  const focusedNote = notes.find((note) => note.id === focus);
+  const activeKind: RoomKind = focusedNote ? 'note' : focusedDeck ? 'slide' : focusedDoc ? 'doc' : 'sheet';
   const cards: DeskCard[] = [
     ...(books ?? []).map((book) => ({
       id: book.id,
@@ -209,7 +304,25 @@ export default function App() {
       y: doc.y,
       preview: <p className="doc-preview">{previewText(doc) || 'Empty page'}</p>,
     })),
+    ...decks.map((deck) => ({
+      id: deck.id,
+      kind: 'slide' as const,
+      title: deck.title,
+      x: deck.x,
+      y: deck.y,
+      preview: <p className="doc-preview">{previewDeck(deck)}</p>,
+    })),
+    ...notes.map((note) => ({
+      id: note.id,
+      kind: 'note' as const,
+      title: note.title,
+      x: note.x,
+      y: note.y,
+      preview: <p className="doc-preview">{previewNote(note)}</p>,
+    })),
   ];
+
+  const roomLabel = focusedNote ? 'Notes' : focusedDeck ? 'Slides' : focusedDoc ? 'Docs' : focusedSession ? 'Sheets' : 'Desk';
 
   return (
     <div className="app">
@@ -218,7 +331,7 @@ export default function App() {
         <div className="brand">
           <img src="./favicon.svg" alt="" width="28" height="28" />
           <strong>Office</strong>
-          <span>{focusedDoc ? 'Docs' : focusedSession ? 'Sheets' : 'Desk'}</span>
+          <span>{roomLabel}</span>
         </div>
         <SuiteSwitch
           active={activeKind}
@@ -248,6 +361,20 @@ export default function App() {
               setRev((value) => value + 1);
             }}
           />
+        ) : focusedDeck ? (
+          <input
+            className="title-input"
+            aria-label="Deck title"
+            value={focusedDeck.title}
+            onChange={(event) => markDeck({ ...focusedDeck, title: event.target.value, updatedAt: Date.now() })}
+          />
+        ) : focusedNote ? (
+          <input
+            className="title-input"
+            aria-label="Note title"
+            value={focusedNote.title}
+            onChange={(event) => markNote({ ...focusedNote, title: event.target.value, updatedAt: Date.now() })}
+          />
         ) : <p className="title-input quiet">Your desk</p>}
         <button type="button" className="tool" onClick={() => setTheme((value) => value === 'light' ? 'dark' : 'light')}>
           {theme === 'light' ? 'Dark' : 'Light'}
@@ -270,15 +397,23 @@ export default function App() {
                 session.model.y = y;
                 session.dirty = true;
                 setBooks((current) => current?.map((book) => book.id === id ? { ...book, x, y } : book) ?? current);
-              } else {
+              } else if (docs.some((doc) => doc.id === id)) {
                 setDocs((current) => current.map((doc) => doc.id === id ? { ...doc, x, y } : doc));
                 dirtyDocs.current.add(id);
+              } else if (decks.some((deck) => deck.id === id)) {
+                setDecks((current) => current.map((deck) => deck.id === id ? { ...deck, x, y, updatedAt: Date.now() } : deck));
+                dirtyDecks.current.add(id);
+              } else {
+                setNotes((current) => current.map((note) => note.id === id ? { ...note, x, y, updatedAt: Date.now() } : note));
+                dirtyNotes.current.add(id);
               }
               setRev((value) => value + 1);
             }}
             onDelete={removeFile}
             onNewSheet={() => void addWorkbook()}
             onNewDoc={() => void addDocument()}
+            onNewDeck={() => void addDeck()}
+            onNewNote={() => void addNote()}
             onAbout={() => setAbout(true)}
           />
         )}
@@ -322,6 +457,29 @@ export default function App() {
                 dirtyDocs.current.add(focusedDoc.id);
                 setRev((value) => value + 1);
               }}
+            />
+          </div>
+        ) : null}
+        {focusedDeck ? (
+          <div className={`room-layer${reduced ? '' : ' is-zooming'}`}>
+            <SlideRoom
+              key={focusedDeck.id}
+              deck={focusedDeck}
+              reducedMotion={reduced}
+              onToast={notify}
+              onChange={markDeck}
+            />
+          </div>
+        ) : null}
+        {focusedNote ? (
+          <div className={`room-layer${reduced ? '' : ' is-zooming'}`}>
+            <NoteRoom
+              notes={notes}
+              selectedId={focusedNote.id}
+              onSelect={(id) => openRoom(id, new DOMRect())}
+              onChange={markNote}
+              onCreate={() => void addNote()}
+              onDelete={removeFile}
             />
           </div>
         ) : null}

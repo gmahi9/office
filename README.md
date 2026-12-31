@@ -1,8 +1,8 @@
 # Office
 
-Office is the private, on-device suite for AI TEK SOLUTIONS. Sheets and Docs share one desk. Zoom out to see every open file, and zoom into one to edit it. Slides and Notes are named and not built yet.
+Office is the private, on-device suite for AI TEK SOLUTIONS. Sheets, Docs, Slides, and Notes share one desk. Zoom out to see every open file, and zoom into one to edit it.
 
-Nothing in the app calls a server. Workbooks, documents, linked ranges, and the record of which tools you use stay in IndexedDB in this browser. Opening, editing, and saving a file happens on the device.
+Nothing in the app calls a server. Workbooks, documents, decks, notes, linked ranges, and the record of which tools you use stay in IndexedDB in this browser. Opening, editing, and saving a file happens on the device.
 
 Maintainer: gmahi9
 
@@ -22,6 +22,8 @@ Maintainer: gmahi9
 - A linked range can be published from a selection and inserted into a document as a live table
 - Docs: headings, lists, checklists, tables, images, links, margin notes, find and replace, word count, and a letter-size page
 - Docs open and save `.docx`, export Markdown, and print to PDF
+- Slides: decks with title, title and bullets, two-column, and image-and-caption layouts, inline text, image upload or URL, themes, present mode, and print to PDF
+- Notes: title, Markdown with live preview, tags, pin, search, sort by updated, and checklists
 - Source and licences are on the desk: Open source, and Licences
 
 ## Keyboard
@@ -60,9 +62,17 @@ Docs, while the page is focused:
 | Save a .docx | Ctrl+S |
 | Print / PDF | Ctrl+P |
 
+Slides, while presenting:
+
+| Action | Keys |
+| --- | --- |
+| Next slide | Right arrow, Down arrow, or Space |
+| Previous slide | Left arrow or Up arrow |
+| Leave present mode | Escape |
+
 ## Privacy
 
-After the page loads, the app does not send workbook contents anywhere. Files you open are read in the browser. Save and download write a file back to your computer. The desk, autosave, linked ranges, and toolbar memory use IndexedDB on this device only.
+After the page loads, the app does not send workbook, document, deck, or note contents anywhere. Files you open are read in the browser. Save and download write a file back to your computer. The desk, autosave, linked ranges, and toolbar memory use IndexedDB on this device only.
 
 ## Local development
 
@@ -96,7 +106,9 @@ Cell positions use style attributes, so the policy allows `style-src-attr 'unsaf
 - `src/workspace` is the zoomable desk
 - `src/rooms/sheets` is the sheet room
 - `src/rooms/docs` is the document room
-- `src/rooms/types.ts` lists the other room kinds
+- `src/rooms/slides` is the slide room
+- `src/rooms/notes` is the notes room
+- `src/rooms/types.ts` lists the room kinds
 - `src/engine` evaluates formulas
 - `src/data` is IndexedDB
 
