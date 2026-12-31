@@ -3,7 +3,7 @@ import { SOURCE_URL } from '../legal/About';
 
 export interface DeskCard {
   id: string;
-  kind: 'sheet' | 'doc';
+  kind: 'sheet' | 'doc' | 'slide' | 'note';
   title: string;
   x: number;
   y: number;
@@ -20,6 +20,8 @@ export function Desk({
   onDelete,
   onNewSheet,
   onNewDoc,
+  onNewDeck,
+  onNewNote,
   onAbout,
 }: {
   cards: DeskCard[];
@@ -31,6 +33,8 @@ export function Desk({
   onDelete: (id: string) => void;
   onNewSheet: () => void;
   onNewDoc: () => void;
+  onNewDeck: () => void;
+  onNewNote: () => void;
   onAbout: () => void;
 }) {
   const world = useRef<HTMLDivElement>(null);
@@ -77,6 +81,8 @@ export function Desk({
       <div className="desk-tools">
         <button type="button" className="tool" onClick={onNewSheet}>New workbook</button>
         <button type="button" className="tool" onClick={onNewDoc}>New document</button>
+        <button type="button" className="tool" onClick={onNewDeck}>New deck</button>
+        <button type="button" className="tool" onClick={onNewNote}>New note</button>
         <button
           type="button"
           className="tool"
@@ -91,7 +97,7 @@ export function Desk({
       {cards.length === 0 ? (
         <div className="desk-empty">
           <h2>The desk is clear</h2>
-          <p>Files stay in this browser. Start a workbook or a document.</p>
+          <p>Files stay in this browser. Start a workbook, a document, a deck, or a note.</p>
           <button type="button" className="progress-btn idle-btn" onClick={onNewSheet}>New workbook</button>
         </div>
       ) : null}
@@ -132,7 +138,7 @@ export function Desk({
               }}
             >
               <header>
-                <span className="kind">{card.kind === 'doc' ? 'Doc' : 'Sheet'}</span>
+                <span className="kind">{kindLabel(card.kind)}</span>
                 <h3>{card.title}</h3>
               </header>
               {card.preview}
@@ -153,6 +159,13 @@ export function Desk({
       </p>
     </div>
   );
+}
+
+function kindLabel(kind: DeskCard['kind']): string {
+  if (kind === 'doc') return 'Doc';
+  if (kind === 'slide') return 'Deck';
+  if (kind === 'note') return 'Note';
+  return 'Sheet';
 }
 
 function clamp(value: number, min: number, max: number): number {
